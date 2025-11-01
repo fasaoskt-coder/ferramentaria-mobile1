@@ -1,0 +1,224 @@
+
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ferramentaria Inteligente — Vale (MVP)</title>
+  <meta name="description" content="MVP da Ferramentaria Inteligente — login, cadastro, scanner QR por ferramenta, empréstimos, administração e impressão de etiquetas." />
+  <style>
+    :root{ --vale-green:#009A44; --vale-teal:#00B0A6; --bg:#f7f9fb; --card:#fff; --ink:#0f172a; --muted:#475569; --danger:#B00020; --warn:#D97706; --ok:#059669; --radius:12px; --shadow:0 6px 24px rgba(2,6,23,.08);} *{box-sizing:border-box}
+    html,body{height:100%} body{margin:0;font:16px/1.5 system-ui,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+    header{display:flex;align-items:center;gap:12px;padding:16px 20px;background:#fff;box-shadow:var(--shadow);position:sticky;top:0;z-index:5}
+    header img{height:28px} header h1{font-size:18px;margin:0;font-weight:700} header .tag{color:var(--muted);font-size:12px}
+    main{max-width:1100px;margin:24px auto;padding:0 16px}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+    .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+    .hidden{display:none !important}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .space{flex:1}
+    input,select,button,textarea{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font:inherit}
+    input:focus,select:focus,textarea:focus{outline:3px solid rgba(0,154,68,.2);border-color:var(--vale-green)}
+    button{background:var(--vale-green);color:#fff;border:none;cursor:pointer}
+    button.ghost{background:#eef2f7;color:var(--ink)}
+    button.warn{background:var(--warn)} button.danger{background:var(--danger)}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px}
+    .pill.ok{background:rgba(5,150,105,.1);color:var(--ok)} .pill.bad{background:rgba(176,0,32,.1);color:var(--danger)}
+    table{width:100%;border-collapse:separate;border-spacing:0 8px}
+    thead th{font-size:12px;color:var(--muted);text-align:left;padding:0 8px} tbody td{background:#fff;padding:10px 8px}
+    tbody tr{box-shadow:var(--shadow);border-radius:10px} .right{text-align:right}
+    .section-title{margin:0 0 8px 0;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+    .footer{margin:24px auto 48px;max-width:1100px;padding:0 16px;color:var(--muted);font-size:13px}
+    .monos{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+    .brand-preview{display:flex;align-items:center;gap:12px}
+    @media (max-width: 900px){ .grid{grid-template-columns:1fr} }
+  </style>
+  <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+  <header>
+    <img id="brandLogo" alt="Logo" src="" onerror="this.src='';this.classList.add('hidden')">
+    <div>
+      <h1 id="brandTitle">Ferramentaria Inteligente</h1>
+      <div class="tag" id="brandTag">Segurança e produtividade em primeiro lugar</div>
+    </div>
+    <div class="space"></div>
+    <div id="authArea" class="row">
+      <span id="currentUser" class="monos"></span>
+      <button id="btnLogout" class="ghost hidden">Sair</button>
+      <button id="btnLogin" class="ghost">Entrar</button>
+      <button id="btnSignup" class="ghost">Criar conta</button>
+      <button id="btnAdmin" class="ghost">Acesso do Administrador</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <section class="card" style="grid-column: span 8;">
+        <h2 style="margin:0 0 12px">Ferramentas</h2>
+        <div class="row" style="margin-bottom:8px">
+          <input id="search" placeholder="Buscar" style="min-width:240px" />
+          <select id="statusFilter">
+            <option value="all">Status: Todos</option>
+            <option value="available">Disponível</option>
+            <option value="loaned">Emprestada</option>
+          </select>
+          <div class="space"></div>
+          <button id="btnNewTool">+ Nova ferramenta</button>
+          <button id="btnExport" class="ghost">Exportar JSON</button>
+          <label class="ghost" style="padding:10px 12px;border-radius:10px;cursor:pointer;background:#eef2f7">Importar JSON
+            <input id="importFile" type="file" accept="application/json" style="display:none">
+          </label>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Foto</th><th>Nome</th><th>Código</th><th>Status</th><th>Usuário</th><th class="right">Ações</th></tr>
+          </thead>
+          <tbody id="toolRows"></tbody>
+        </table>
+      </section>
+
+      <section class="card" style="grid-column: span 4;">
+        <h3 class="section-title">Ler QR code</h3>
+        <div id="reader" style="width:100%"></div>
+        <p style="color:var(--muted);font-size:13px">Conceda acesso à câmera. Em desktop, prefira <b>https</b> no GitHub Pages.</p>
+        <h4 style="margin:12px 0 6px">Resultado</h4>
+        <pre id="qrResult" class="monos" style="background:#f1f5f9;padding:10px;border-radius:8px;white-space:pre-wrap">Aguardando leitura…</pre>
+
+        <h3 class="section-title">Imprimir QR Codes</h3>
+        <div class="row"><button id="btnGenLabels" class="ghost">Gerar etiquetas</button><button id="btnPrintLabels" class="ghost">Imprimir</button></div>
+        <div id="labels" class="row" style="gap:16px;margin-top:8px;flex-wrap:wrap"></div>
+      </section>
+
+      <section class="card" style="grid-column: span 5;">
+        <h3>Configurações de Marca</h3>
+        <div class="brand-preview" style="margin-bottom:10px">
+          <img id="brandPreview" alt="logo" height="24" />
+          <span id="brandPreviewText"></span>
+        </div>
+        <div class="row"><input id="brandLogoUrl" placeholder="URL do logo (SharePoint/Assets)" style="flex:1"></div>
+        <div class="row"><input id="brandTitleInput" placeholder="Título da marca" style="flex:1"></div>
+        <div class="row"><input id="brandTagInput" placeholder="Slogan/Tagline" style="flex:1"></div>
+        <div class="row"><label>Primária</label><input id="colorPrimary" type="color" value="#009A44"><label>Secundária</label><input id="colorSecondary" type="color" value="#00B0A6"><label>Fundo</label><input id="colorBg" type="color" value="#f7f9fb"></div>
+        <div class="row"><input id="emailWebhook" placeholder="Webhook de e-mail (Power Automate)" style="flex:1"></div>
+        <div class="row"><button id="btnSaveBrand">Salvar</button><button id="btnResetBrand" class="ghost">Restaurar padrão</button></div>
+      </section>
+
+      <section class="card" style="grid-column: span 7;">
+        <h3>Usuários (somente admin)</h3>
+        <div class="row"><button id="btnNewUser">+ Novo usuário</button></div>
+        <table>
+          <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th class="right">Ações</th></tr></thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <div class="footer">© Vale — Uso interno · <a href="#">Políticas</a> · <a href="#">Ajuda</a></div>
+
+  <!-- Modais -->
+  <dialog id="dlgLogin">
+    <form method="dialog" class="card" style="border:none;box-shadow:none">
+      <h3>Entrar</h3>
+      <div class="row"><input id="loginEmail" placeholder="E-mail" type="email" required style="flex:1"></div>
+      <div class="row"><input id="loginPass" placeholder="Senha" type="password" required style="flex:1"></div>
+      <div class="row"><button id="doLogin" value="ok">Entrar</button><button class="ghost" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgSignup">
+    <form method="dialog" class="card" style="border:none;box-shadow:none">
+      <h3>Criar conta</h3>
+      <div class="row"><input id="suName" placeholder="Nome" required style="flex:1"></div>
+      <div class="row"><input id="suEmail" placeholder="E-mail" type="email" required style="flex:1"></div>
+      <div class="row"><input id="suPass" placeholder="Senha" type="password" required style="flex:1"></div>
+      <div class="row"><button id="doSignup" value="ok">Registrar</button><button class="ghost" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgAdmin">
+    <form method="dialog" class="card" style="border:none;box-shadow:none">
+      <h3>Acesso do Administrador</h3>
+      <p class="muted">Admin: (senha inicial)</p>
+      <div class="row"><input id="adminPass" placeholder="Senha do admin" type="password" required style="flex:1"></div>
+      <div class="row"><button id="doAdmin" value="ok">Entrar como admin</button><button class="ghost" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgTool">
+    <form method="dialog" class="card" style="border:none;box-shadow:none">
+      <h3 id="toolDlgTitle">Nova ferramenta</h3>
+      <div class="row"><input id="toolName" placeholder="Nome" required style="flex:1"></div>
+      <div class="row"><input id="toolCode" placeholder="Código / QR" required style="flex:1"><button id="btnReadQr" type="button" class="ghost">Ler QR</button></div>
+      <div class="row"><input id="toolPhoto" placeholder="URL da foto" style="flex:1"></div>
+      <div class="row"><textarea id="toolObs" placeholder="Observações" rows="3" style="flex:1"></textarea></div>
+      <div class="row"><button id="doSaveTool" value="ok">Salvar</button><button class="ghost" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgUser">
+    <form method="dialog" class="card" style="border:none;box-shadow:none">
+      <h3>Novo usuário</h3>
+      <div class="row"><input id="usrName" placeholder="Nome" required style="flex:1"></div>
+      <div class="row"><input id="usrEmail" placeholder="E-mail" type="email" required style="flex:1"></div>
+      <div class="row"><input id="usrPass" placeholder="Senha inicial" type="password" required style="flex:1"></div>
+      <div class="row"><select id="usrRole"><option value="user">Usuário</option><option value="admin">Admin</option></select></div>
+      <div class="row"><button id="doSaveUser" value="ok">Salvar</button><button class="ghost" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <script>
+    const DB_KEY='fi_mvp_db_v1', BRAND_KEY='fi_brand_v1', AUTH_KEY='fi_auth_v1', ADMIN_INIT_PASS='Vale@2025';
+    const $=(q,e=document)=>e.querySelector(q);
+    let db=JSON.parse(localStorage.getItem(DB_KEY)||'{"tools":[],"users":[],"loans":[]}');
+    let brand=JSON.parse(localStorage.getItem(BRAND_KEY)||'{}');
+    let auth=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');
+    if(!db.users.find(u=>u.role==='admin')){ db.users.push({name:'Admin',email:'rafael.souza10@vale.com',pass:ADMIN_INIT_PASS,role:'admin'}); saveDb(); }
+    function saveDb(){ localStorage.setItem(DB_KEY,JSON.stringify(db)); render(); }
+    function saveBrand(){ localStorage.setItem(BRAND_KEY,JSON.stringify(brand)); applyBrand(); }
+    function saveAuth(){ localStorage.setItem(AUTH_KEY,JSON.stringify(auth)); syncAuthUI(); }
+    function toast(m){ alert(m); }
+    function applyBrand(){ const t=brand.title||'Ferramentaria Inteligente'; const g=brand.tag||'Segurança e produtividade em primeiro lugar';
+      document.getElementById('brandTitle').textContent=t; document.title=t+' — MVP'; document.getElementById('brandTag').textContent=g; document.getElementById('brandLogo').src=brand.logo||''; document.getElementById('brandPreview').src=brand.logo||''; document.getElementById('brandPreviewText').textContent=t;
+      document.documentElement.style.setProperty('--vale-green',brand.c1||'#009A44'); document.documentElement.style.setProperty('--vale-teal',brand.c2||'#00B0A6'); document.documentElement.style.setProperty('--bg',brand.bg||'#f7f9fb');
+      document.getElementById('brandLogoUrl').value=brand.logo||''; document.getElementById('brandTitleInput').value=t; document.getElementById('brandTagInput').value=g; document.getElementById('colorPrimary').value=brand.c1||'#009A44'; document.getElementById('colorSecondary').value=brand.c2||'#00B0A6'; document.getElementById('colorBg').value=brand.bg||'#f7f9fb'; document.getElementById('emailWebhook').value=brand.webhook||''; }
+    function syncAuthUI(){ const on=!!auth; document.getElementById('btnLogout').classList.toggle('hidden',!on); document.getElementById('btnLogin').classList.toggle('hidden',on); document.getElementById('btnSignup').classList.toggle('hidden',on); document.getElementById('currentUser').textContent=on?auth.email:''; }
+    function render(){ const q=(document.getElementById('search').value||'').toLowerCase(); const sf=document.getElementById('statusFilter').value; const tbody=document.getElementById('toolRows'); tbody.innerHTML='';
+      db.tools.filter(t=>t.name.toLowerCase().includes(q)||(t.code||'').toLowerCase().includes(q)).filter(t=>sf==='all'||(sf==='available'?!t.loanedTo:!!t.loanedTo)).forEach(t=>{ const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${t.photo?`<img src='${t.photo}' alt='foto' style='width:48px;height:48px;object-fit:cover;border-radius:8px'>`:''}</td>
+          <td>${t.name}</td><td class='monos'>${t.code||''}</td><td>${t.loanedTo?`<span class='pill bad'>Emprestada</span>`:`<span class='pill ok'>Disponível</span>`}</td><td>${t.loanedTo||''}</td>
+          <td class='right'>${t.loanedTo?`<button class='warn' data-act='devolver' data-id='${t.id}'>Devolver</button>`:`<button data-act='emprestar' data-id='${t.id}'>Emprestar</button>`}
+            <button class='ghost' data-act='editar' data-id='${t.id}'>Editar</button><button class='danger' data-act='remover' data-id='${t.id}'>Excluir</button></td>`; tbody.appendChild(tr); }); renderUsers(); }
+    function renderUsers(){ const tbody=document.getElementById('userRows'); tbody.innerHTML=''; (db.users||[]).forEach(u=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${u.name}</td><td class='monos'>${u.email}</td><td>${u.role}</td>
+          <td class='right'><button class='ghost' data-uact='reset' data-id='${u.email}'>Resetar senha</button><button class='danger' data-uact='del' data-id='${u.email}'>Excluir</button></td>`; tbody.appendChild(tr); }); }
+    document.getElementById('btnNewTool').onclick=()=>openToolDialog();
+    document.getElementById('btnExport').onclick=()=>{ const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='ferramentaria_db.json'; a.click(); };
+    document.getElementById('importFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ db=JSON.parse(r.result); saveDb(); toast('Importado.'); }catch{ toast('JSON inválido.'); } }; r.readAsText(f); };
+    document.getElementById('toolRows').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const id=b.getAttribute('data-id'); const t=db.tools.find(x=>x.id===id); const act=b.getAttribute('data-act');
+      if(act==='editar') openToolDialog(t);
+      if(act==='remover'){ if(confirm('Excluir ferramenta?')){ db.tools=db.tools.filter(x=>x.id!==id); saveDb(); } }
+      if(act==='emprestar'){ if(!auth){ toast('Faça login para emprestar.'); return;} t.loanedTo=auth.email; t.loanDate=new Date().toISOString(); saveDb(); maybeNotify('emprestimo',t); }
+      if(act==='devolver'){ t.loanedTo=null; t.loanDate=null; saveDb(); maybeNotify('devolucao',t); } };
+    function openToolDialog(tool){ document.getElementById('toolDlgTitle').textContent=tool?'Editar ferramenta':'Nova ferramenta'; document.getElementById('toolName').value=tool?.name||''; document.getElementById('toolCode').value=tool?.code||''; document.getElementById('toolPhoto').value=tool?.photo||''; document.getElementById('toolObs').value=tool?.obs||''; document.getElementById('dlgTool').showModal();
+      document.getElementById('doSaveTool').onclick=()=>{ const o={ id:tool?.id||(crypto.randomUUID?crypto.randomUUID():String(Date.now())), name:document.getElementById('toolName').value.trim(), code:document.getElementById('toolCode').value.trim(), photo:document.getElementById('toolPhoto').value.trim(), obs:document.getElementById('toolObs').value.trim(), loanedTo:tool?.loanedTo||null, loanDate:tool?.loanDate||null}; if(!o.name){ toast('Nome obrigatório'); return; } if(tool){ Object.assign(tool,o);} else { db.tools.push(o);} document.getElementById('dlgTool').close(); saveDb(); };
+      document.getElementById('btnReadQr').onclick=()=>startInlineQr('#toolCode'); }
+    document.getElementById('btnNewUser').onclick=()=>document.getElementById('dlgUser').showModal();
+    document.getElementById('doSaveUser').onclick=()=>{ const u={name:document.getElementById('usrName').value.trim(),email:document.getElementById('usrEmail').value.trim(),pass:document.getElementById('usrPass').value,role:document.getElementById('usrRole').value}; if(!u.email||!u.pass){ toast('Preencha e-mail e senha'); return;} if((db.users||[]).find(x=>x.email===u.email)){ toast('E-mail já cadastrado'); return;} db.users.push(u); document.getElementById('dlgUser').close(); saveDb(); };
+    document.getElementById('userRows').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const id=b.getAttribute('data-id'); const act=b.getAttribute('data-uact'); const u=(db.users||[]).find(x=>x.email===id); if(act==='reset'){ u.pass=ADMIN_INIT_PASS; saveDb(); toast('Senha redefinida para padrão.'); } if(act==='del'){ if(confirm('Excluir usuário?')){ db.users=db.users.filter(x=>x.email!==id); saveDb(); } } };
+    document.getElementById('btnLogin').onclick=()=>document.getElementById('dlgLogin').showModal(); document.getElementById('btnSignup').onclick=()=>document.getElementById('dlgSignup').showModal(); document.getElementById('btnLogout').onclick=()=>{ auth=null; saveAuth(); }; document.getElementById('btnAdmin').onclick=()=>document.getElementById('dlgAdmin').showModal();
+    document.getElementById('doLogin').onclick=()=>{ const email=document.getElementById('loginEmail').value.trim(), pass=document.getElementById('loginPass').value; const u=(db.users||[]).find(x=>x.email===email&&x.pass===pass); if(!u){ toast('Credenciais inválidas'); return;} auth={email:u.email,role:u.role}; saveAuth(); document.getElementById('dlgLogin').close(); };
+    document.getElementById('doSignup').onclick=()=>{ const u={name:document.getElementById('suName').value.trim(),email:document.getElementById('suEmail').value.trim(),pass:document.getElementById('suPass').value,role:'user'}; if(!u.email||!u.pass){ toast('Preencha e-mail e senha'); return;} if((db.users||[]).find(x=>x.email===u.email)){ toast('E-mail já cadastrado'); return;} db.users.push(u); saveDb(); auth={email:u.email,role:'user'}; saveAuth(); document.getElementById('dlgSignup').close(); };
+    document.getElementById('doAdmin').onclick=()=>{ const p=document.getElementById('adminPass').value; const admin=(db.users||[]).find(u=>u.role==='admin'&&u.pass===p); if(!admin){ toast('Senha admin inválida'); return;} auth={email:admin.email,role:'admin'}; saveAuth(); document.getElementById('dlgAdmin').close(); };
+    let qrScanner; function startMainQr(){ const div=document.getElementById('reader'); if(!window.Html5Qrcode||!div) return; const w=div.clientWidth, h=Math.round(w*0.75); qrScanner=new Html5Qrcode('reader'); qrScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:Math.max(150,w*0.9),height:Math.max(150,h*0.9)}}, txt=>{ document.getElementById('qrResult').textContent=txt; const t=(db.tools||[]).find(x=>x.code===txt); if(t){ if(!t.loanedTo){ if(auth){ t.loanedTo=auth.email; t.loanDate=new Date().toISOString(); saveDb(); toast('Emprestada: '+t.name); maybeNotify('emprestimo',t);} else { toast('Faça login para emprestar.'); } } else { t.loanedTo=null; t.loanDate=null; saveDb(); toast('Devolvida: '+t.name); maybeNotify('devolucao',t);} } }, err=>{}); }
+    function startInlineQr(sel){ const input=document.querySelector(sel); const tmp=document.createElement('div'); tmp.id='inlineQr'; tmp.style.width='100%'; input.parentElement.after(tmp); const s=new Html5Qrcode('inlineQr'); s.start({facingMode:'environment'},{fps:10,qrbox:250}, txt=>{ input.value=txt; s.stop().then(()=>tmp.remove()); }, ()=>{}); }
+    document.getElementById('btnGenLabels').onclick=()=>{ const c=document.getElementById('labels'); c.innerHTML=''; (db.tools||[]).forEach(t=>{ const d=document.createElement('div'); d.style.border='1px dashed #cbd5e1'; d.style.padding='8px'; d.style.borderRadius='8px'; d.style.width='160px'; d.style.textAlign='center'; d.innerHTML=`<div style='font-weight:600;margin-bottom:6px'>${t.name}</div><div id='qr_${t.id}'></div><div class='monos' style='font-size:12px;margin-top:4px'>${t.code||''}</div>`; c.appendChild(d); new QRCode(document.getElementById('qr_'+t.id),{text:t.code||t.name,width:120,height:120}); }); };
+    document.getElementById('btnPrintLabels').onclick=()=>window.print();
+    async function maybeNotify(kind,tool){ if(!brand.webhook) return; try{ await fetch(brand.webhook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,tool,user:auth,at:new Date().toISOString()})}); }catch(e){ console.warn('Webhook falhou',e);} }
+    document.getElementById('btnSaveBrand').onclick=()=>{ brand={ logo:document.getElementById('brandLogoUrl').value.trim(), title:document.getElementById('brandTitleInput').value.trim(), tag:document.getElementById('brandTagInput').value.trim(), c1:document.getElementById('colorPrimary').value, c2:document.getElementById('colorSecondary').value, bg:document.getElementById('colorBg').value, webhook:document.getElementById('emailWebhook').value.trim() }; saveBrand(); };
+    document.getElementById('btnResetBrand').onclick=()=>{ brand={}; saveBrand(); };
+    applyBrand(); syncAuthUI(); render(); window.addEventListener('load',()=>setTimeout(startMainQr,500));
+  </script>
+</body>
+</html>
